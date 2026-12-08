@@ -7,12 +7,15 @@ u-azazex-your-houseplant-s-one-line-review-of-you-09b4f277.
 It writes the houseplant's one-line review to entry.txt inside the
 output directory ($MAKEFUN_OUTPUT_DIR, falling back to /output), then
 asserts the competition gate on its own output: UTF-8 text, exactly
-one line, 1 to 199 characters, not only whitespace.
+one line, 1 to 199 characters, not only whitespace, and exactly four
+sentences (counted properly, ignoring the period inside the quoted
+fragment).
 
 Python 3 standard library only. No network, no secrets, no input files.
 """
 
 import os
+import re
 import sys
 
 # The line: the snake plant's own verdict on its caretaker.
@@ -22,6 +25,24 @@ LINE = (
     "never reaches. I thrive on spite. "
     "Stop telling guests I'm low-maintenance."
 )
+
+
+def count_sentences(text: str) -> int:
+    """Count sentences, ignoring periods inside single-quoted fragments.
+
+    A quoted fragment such as 'bring life to the room.' contains a
+    period that is not a sentence boundary, so each quoted fragment is
+    first collapsed to a bare placeholder ending in a period (the
+    closing quote is dropped, since a terminator followed by a quote
+    would otherwise hide the boundary); sentence boundaries are then
+    terminators (. ! ?) followed by a space and a capital letter, or
+    a terminator at the end of the text. On the chosen line a naive
+    period count happens to give four as well, but it conflates the
+    quoted period with a sentence boundary; this counts boundaries.
+    """
+    collapsed = re.sub(r"'[^']*'", "X.", text)
+    parts = re.split(r"(?<=[.!?])\s+(?=[A-Z])|(?<=[.!?])$", collapsed)
+    return len([p for p in parts if p.strip()])
 
 
 def main() -> int:
@@ -36,6 +57,12 @@ def main() -> int:
     assert "\n" not in text and "\r" not in text, "line must be a single line"
     assert text.strip(), "line must not be only whitespace"
     text.encode("utf-8")  # must be valid UTF-8 text
+
+    # Sentence-count gate: the review is four sentences. The period
+    # inside the quoted fragment is not a sentence boundary, so count
+    # sentence boundaries properly and require exactly four.
+    n_sentences = count_sentences(text)
+    assert n_sentences == 4, f"expected 4 sentences, got {n_sentences}"
 
     with open(path, "w", encoding="utf-8", newline="\n") as fh:
         fh.write(text + "\n")
